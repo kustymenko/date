@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenkapselung Test</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f2328;
+    --muted: #6a6f76;
+    --line: #e2ded5;
+    --accent: #2f5bd3;
+    --accent-soft: #e8eefc;
+    --ok: #1d8a4e;
+    --ok-soft: #e3f4ea;
+    --bad: #c23b3b;
+    --bad-soft: #fbe6e6;
+    --code-bg: #f1efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c;
+      --card: #20232a;
+      --text: #e8e9ec;
+      --muted: #9aa0a8;
+      --line: #33373f;
+      --accent: #7c9bff;
+      --accent-soft: #252d45;
+      --ok: #4cc283;
+      --ok-soft: #1c3328;
+      --bad: #ff7b7b;
+      --bad-soft: #3a2224;
+      --code-bg: #2b2f37;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  header p { margin: 0 0 20px; color: var(--muted); }
+  .progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  .bar { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .tag { display: inline-block; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 99px; margin-bottom: 12px; }
+  .q { font-size: 1.2rem; font-weight: 600; margin: 0 0 18px; }
+  .opts { display: grid; gap: 10px; }
+  .opt {
+    text-align: left; width: 100%; font: inherit; color: var(--text);
+    background: var(--card); border: 2px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt:disabled { cursor: default; }
+  .opt.correct { border-color: var(--ok); background: var(--ok-soft); }
+  .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .fb { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--code-bg); }
+  .fb strong { display: block; margin-bottom: 4px; }
+  .fb.ok strong { color: var(--ok); }
+  .fb.bad strong { color: var(--bad); }
+  .ru { color: var(--muted); font-style: italic; margin-top: 6px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; background: var(--code-bg); padding: 1px 6px; border-radius: 6px; }
+  .fb code { background: var(--card); }
+  textarea {
+    width: 100%; min-height: 110px; font: inherit; color: var(--text);
+    background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 12px; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .btn {
+    font: inherit; font-weight: 600; border: none; border-radius: 12px; padding: 12px 18px; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+  .btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+  .btn.ok { background: var(--ok); }
+  .btn.bad { background: var(--bad); }
+  .hidden { display: none; }
+  .hint { margin-top: 12px; font-size: .95rem; color: var(--muted); }
+  .result h2 { margin: 0 0 6px; font-size: 1.5rem; }
+  .score { font-size: 3rem; font-weight: 700; color: var(--accent); margin: 8px 0; }
+  .review { margin-top: 20px; }
+  .review h3 { font-size: 1.05rem; margin: 0 0 10px; }
+  .review-item { border-top: 1px solid var(--line); padding: 12px 0; }
+  .review-item .rq { font-weight: 600; }
+  .review-item .ra { margin-top: 4px; }
+  .lang-note { font-size: .85rem; color: var(--muted); margin-top: 22px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Datenkapselung in Java</h1>
+    <p>Test zum Video – 10 Auswahlfragen und 5 offene Fragen</p>
+  </header>
+
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="meta"><span id="counter"></span><span id="pts"></span></div>
+
+  <main id="app"></main>
+
+  <p class="lang-note">Erklärungen mit russischer Übersetzung · Пояснения с переводом на русский</p>
+</div>
+
+<script>
+const QUESTIONS = [
+  { type: "mc",
+    q: "Was bedeutet Datenkapselung?",
+    options: [
+      "Die Attribute einer Klasse sind vor direktem Zugriff von außen geschützt; der Zugriff erfolgt über Methoden.",
+      "Alle Daten werden in einer Datei gespeichert.",
+      "Daten werden verschlüsselt, damit niemand sie lesen kann.",
+      "Eine Klasse darf keine Attribute haben."
+    ],
+    correct: 0,
+    exp: "Bei der Datenkapselung sind die Attribute versteckt (private), und man greift nur über Methoden darauf zu.",
+    ru: "Инкапсуляция данных: атрибуты класса скрыты от прямого доступа извне, доступ — только через методы. Это не шифрование!"
+  },
+  { type: "mc",
+    q: "Was bedeutet der Zugriffsmodifikator `private`?",
+    options: [
+      "Das Attribut ist von überall sichtbar.",
+      "Das Attribut ist nur innerhalb der eigenen Klasse sichtbar.",
+      "Das Attribut kann nie verändert werden.",
+      "Das Attribut ist nur für den Lehrer sichtbar."
+    ],
+    correct: 1,
+    exp: "`private` heißt: nur innerhalb der Klasse sichtbar. Die Klasse selbst darf den Wert ändern, zum Beispiel in `einzahlen`.",
+    ru: "private — виден только внутри своего класса. Сам класс может менять значение, например в методе einzahlen."
+  },
+  { type: "mc",
+    q: "Welche Faustregel gilt bei der Datenkapselung?",
+    options: [
+      "Attribute public, Methoden private",
+      "Alles public",
+      "Attribute private, Methoden, die man von außen braucht, public",
+      "Alles private"
+    ],
+    correct: 2,
+    exp: "Attribute werden geschützt (private), und die Methoden, die andere benutzen sollen, sind public.",
+    ru: "Атрибуты — private, а нужные снаружи методы — public."
+  },
+  { type: "mc",
+    q: "Was ist ein Getter?",
+    options: [
+      "Eine Methode, die den Wert eines Attributs zurückgibt, z. B. `getKontostand()`",
+      "Eine Methode, die ein Objekt löscht",
+      "Ein Attribut, das public ist",
+      "Eine Fehlermeldung in BlueJ"
+    ],
+    correct: 0,
+    exp: "Ein Getter liest den Wert eines Attributs und gibt ihn zurück. Ein Setter dagegen ändert einen Wert.",
+    ru: "Геттер возвращает значение атрибута, например getKontostand(). Сеттер, наоборот, изменяет значение."
+  },
+  { type: "mc",
+    q: "Warum ist das Attribut `kontostand` in der Klasse `Bankkonto` private?",
+    options: [
+      "Damit das Programm schneller läuft",
+      "Damit niemand von außen einen falschen Wert setzen kann, z. B. -1000000",
+      "Weil Java es bei double-Werten verlangt",
+      "Damit man den Kontostand gar nicht mehr sehen kann"
+    ],
+    correct: 1,
+    exp: "Wäre `kontostand` public, könnte jeder `kontostand = -1000000` schreiben. Lesen kann man ihn trotzdem über `getKontostand()`.",
+    ru: "Если бы баланс был public, любой мог бы записать -1000000. Прочитать баланс по-прежнему можно через геттер."
+  },
+  { type: "mc",
+    q: "Auf dem Konto sind 100 Euro. Was gibt `k.abheben(500)` zurück?",
+    options: ["true", "-400", "false", "Eine Fehlermeldung"],
+    correct: 2,
+    exp: "Die Bedingung `betrag <= kontostand` ist nicht erfüllt, also wird nichts abgehoben und die Methode gibt false zurück.",
+    ru: "Условие «сумма ≤ баланс» не выполнено, поэтому деньги не снимаются и метод возвращает false."
+  },
+  { type: "mc",
+    q: "Der Kontostand ist 70 Euro. Was passiert bei `k.einzahlen(-50)`?",
+    options: [
+      "Der Kontostand wird 20 Euro.",
+      "Der Kontostand bleibt 70 Euro.",
+      "Der Kontostand wird 120 Euro.",
+      "BlueJ stürzt ab."
+    ],
+    correct: 1,
+    exp: "In `einzahlen` steht `if (betrag > 0)`. -50 ist nicht größer als 0, also passiert nichts.",
+    ru: "В einzahlen есть проверка «сумма > 0». -50 не больше нуля, поэтому ничего не меняется."
+  },
+  { type: "mc",
+    q: "Was passiert, wenn man im Code Pad `k.kontostand = -1000000;` schreibt?",
+    options: [
+      "Der Kontostand wird -1000000.",
+      "Der Kontostand wird 0.",
+      "Es erscheint ein Fehler: kontostand has private access in Bankkonto.",
+      "Es passiert nichts, aber ohne Fehler."
+    ],
+    correct: 2,
+    exp: "Das Attribut ist private, deshalb erlaubt Java keinen direkten Zugriff von außen. Das ist der Beweis, dass die Datenkapselung funktioniert.",
+    ru: "Атрибут private, поэтому Java запрещает прямой доступ извне. Это доказательство, что инкапсуляция работает."
+  },
+  { type: "mc",
+    q: "Was ist KEIN Vorteil der Datenkapselung?",
+    options: [
+      "Schutz vor falschen Werten",
+      "Man kann das Innere der Klasse ändern, ohne dass anderer Code kaputtgeht",
+      "Der Code wird übersichtlicher",
+      "Das Programm braucht keinen Speicher mehr"
+    ],
+    correct: 3,
+    exp: "Die drei Vorteile aus dem Video sind: Schutz vor falschen Werten, leichtere Änderungen und Übersichtlichkeit. Mit Speicher hat das nichts zu tun.",
+    ru: "Три преимущества из видео: защита от неправильных значений, лёгкие изменения, понятный код. К памяти это отношения не имеет."
+  },
+  { type: "mc",
+    q: "Im Video wird ein Getränkeautomat als Beispiel benutzt. Was entspricht dabei den Tasten?",
+    options: [
+      "Den private Attributen",
+      "Den public Methoden",
+      "Der Klasse selbst",
+      "Den Fehlermeldungen"
+    ],
+    correct: 1,
+    exp: "Die Tasten sind die Schnittstelle nach außen, also die public Methoden. Das Geld in der Kasse entspricht den private Attributen.",
+    ru: "Кнопки — это интерфейс, то есть public-методы. Деньги в кассе — это private-атрибуты."
+  },
+  { type: "open",
+    q: "Was ist Datenkapselung?",
+    answer: "Die Attribute einer Klasse sind private und werden nur über Methoden benutzt.",
+    ru: "Атрибуты класса private, и с ними работают только через методы."
+  },
+  { type: "open",
+    q: "Warum braucht man Datenkapselung?",
+    answer: "Damit niemand von außen falsche Werte setzen kann. Die Klasse kontrolliert ihre Daten selbst.",
+    ru: "Чтобы никто снаружи не мог задать неправильные значения. Класс сам контролирует свои данные."
+  },
+  { type: "open",
+    q: "Was ist der Unterschied zwischen Getter und Setter?",
+    answer: "Ein Getter gibt einen Wert zurück, ein Setter ändert einen Wert.",
+    ru: "Геттер возвращает значение, сеттер изменяет значение."
+  },
+  { type: "open",
+    q: "Ist `einzahlen` ein Setter?",
+    answer: "Ja, so ähnlich. Es ändert den Kontostand, aber mit einer Prüfung: Der Betrag muss größer als null sein.",
+    ru: "Да, похоже. Он меняет баланс, но с проверкой: сумма должна быть больше нуля."
+  },
+  { type: "open",
+    q: "Warum gibt `abheben` einen boolean zurück?",
+    answer: "Damit man weiß, ob das Abheben funktioniert hat: true heißt ja, false heißt nein.",
+    ru: "Чтобы было понятно, получилось ли снять деньги: true — да, false — нет."
+  }
+];
+
+const app = document.getElementById("app");
+const bar = document.getElementById("bar");
+const counter = document.getElementById("counter");
+const pts = document.getElementById("pts");
+
+let idx = 0;
+let score = 0;
+let missed = [];
+let order = [];
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function fmt(s) {
+  return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function updateMeta() {
+  const total = QUESTIONS.length;
+  bar.style.width = (Math.min(idx, total) / total * 100) + "%";
+  counter.textContent = idx < total ? `Frage ${idx + 1} von ${total}` : `Fertig`;
+  pts.textContent = `Punkte: ${score}`;
+}
+
+function start() {
+  idx = 0;
+  score = 0;
+  missed = [];
+  render();
+}
+
+function render() {
+  updateMeta();
+  if (idx >= QUESTIONS.length) return showResult();
+  const item = QUESTIONS[idx];
+  if (item.type === "mc") renderMC(item);
+  else renderOpen(item);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderMC(item) {
+  order = shuffle(item.options.map((_, i) => i));
+  app.innerHTML = `
+    <div class="card">
+      <span class="tag">Auswahlfrage</span>
+      <p class="q">${fmt(item.q)}</p>
+      <div class="opts">
+        ${order.map((oi, pos) => `<button class="opt" data-oi="${oi}">${fmt(item.options[oi])}</button>`).join("")}
+      </div>
+      <div id="fb"></div>
+    </div>`;
+  app.querySelectorAll(".opt").forEach(btn => {
+    btn.addEventListener("click", () => answerMC(item, Number(btn.dataset.oi)));
+  });
+}
+
+function answerMC(item, chosen) {
+  const right = chosen === item.correct;
+  if (right) score++;
+  else missed.push({ q: item.q, a: item.options[item.correct], ru: item.ru });
+  app.querySelectorAll(".opt").forEach(btn => {
+    const oi = Number(btn.dataset.oi);
+    btn.disabled = true;
+    if (oi === item.correct) btn.classList.add("correct");
+    else if (oi === chosen) btn.classList.add("wrong");
+  });
+  document.getElementById("fb").innerHTML = `
+    <div class="fb ${right ? "ok" : "bad"}">
+      <strong>${right ? "Richtig!" : "Leider falsch."}</strong>
+      ${fmt(item.exp)}
+      <div class="ru">${fmt(item.ru)}</div>
+    </div>
+    <div class="row"><button class="btn" id="next">Weiter →</button></div>`;
+  updateMeta();
+  document.getElementById("next").addEventListener("click", () => { idx++; render(); });
+}
+
+function renderOpen(item) {
+  app.innerHTML = `
+    <div class="card">
+      <span class="tag">Offene Frage</span>
+      <p class="q">${fmt(item.q)}</p>
+      <textarea id="ans" placeholder="Schreib deine Antwort auf Deutsch …"></textarea>
+      <p class="hint">Antworte zuerst selbst, dann vergleiche mit der Musterantwort.</p>
+      <div class="row"><button class="btn" id="show">Musterantwort zeigen</button></div>
+      <div id="model" class="hidden">
+        <div class="fb">
+          <strong>Musterantwort:</strong>
+          ${fmt(item.answer)}
+          <div class="ru">${fmt(item.ru)}</div>
+        </div>
+        <p class="hint">War deine Antwort richtig? · Твой ответ был правильным?</p>
+        <div class="row">
+          <button class="btn ok" id="yes">✓ Gewusst</button>
+          <button class="btn bad" id="no">✗ Noch üben</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("show").addEventListener("click", e => {
+    e.target.closest(".row").classList.add("hidden");
+    document.getElementById("model").classList.remove("hidden");
+  });
+  document.getElementById("yes").addEventListener("click", () => { score++; idx++; render(); });
+  document.getElementById("no").addEventListener("click", () => {
+    missed.push({ q: item.q, a: item.answer, ru: item.ru });
+    idx++; render();
+  });
+}
+
+function showResult() {
+  const total = QUESTIONS.length;
+  const pct = Math.round(score / total * 100);
+  let msg;
+  if (pct === 100) msg = "Perfekt! Du bist bereit für die Fragen des Lehrers. · Отлично, ты готова!";
+  else if (pct >= 80) msg = "Sehr gut! Wiederhole noch die Fragen unten. · Очень хорошо! Повтори вопросы ниже.";
+  else if (pct >= 50) msg = "Gut, aber übe noch etwas. · Неплохо, но нужно ещё потренироваться.";
+  else msg = "Schau dir das Video und die Erklärungen noch einmal an. · Пересмотри видео и пояснения ещё раз.";
+
+  app.innerHTML = `
+    <div class="card result">
+      <h2>Ergebnis</h2>
+      <div class="score">${score} / ${total}</div>
+      <p>${esc(msg)}</p>
+      ${missed.length ? `
+        <div class="review">
+          <h3>Diese Fragen noch einmal üben · Повторить:</h3>
+          ${missed.map(m => `
+            <div class="review-item">
+              <div class="rq">${fmt(m.q)}</div>
+              <div class="ra">${fmt(m.a)}</div>
+              <div class="ru">${fmt(m.ru)}</div>
+            </div>`).join("")}
+        </div>` : ""}
+      <div class="row"><button class="btn" id="again">Noch einmal</button></div>
+    </div>`;
+  document.getElementById("again").addEventListener("click", start);
+}
+
+start();
+</script>
+</body>
+</html>
